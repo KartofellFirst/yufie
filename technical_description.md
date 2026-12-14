@@ -1,7 +1,7 @@
 > [!NOTE]
 > Project is still on its very early stage. <br>
 > First stable release is planned in 2027. <br>
-> After beta first alpha of the compiler is ready, later versions of it will be written in Yufie itself
+> After first alpha of the compiler is ready, later versions of it will be written in Yufie itself
 
 # Technical description
 
