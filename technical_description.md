@@ -53,16 +53,17 @@ transformations
 (float)x (double)x
 (size_t)x (maybe (uintptr_t)p)
 (char)x
-(T*)x
+(T*)x  ~also written: x to refto T, or x to ref T
 memcpy(&dst, &src, sizeof dst)
 
 Memory
-val = *ptr, *ptr = val, ptr = &x
-ptr[i], &ptr[i]
+val = valof ptr, valof ptr = val, ptr = addr x
+ptr[i], addr ptr[i]
 malloc(n), free(p)
 memset(ptr, byte, n)
 sizeof
-struct, st.field = val, st_ptr->field = val
+struct, st.field = val, age of st_ptr = val
+nothing  ~null pointer
 
 General management
 label:
@@ -90,8 +91,10 @@ In puf translation process, the main priority is to avoid UB.
 `;` — is a symbol that defines the end of the command. We forbid to use it directly, but later we will be referencing to it anyway
 
 Every line-break outside of branches, braces and comments will be converted into `;` <br>
-Double-space everywhere except comments will be converted into `;` <br>
+`. ` everywhere except comments will be converted into `;` <br>
 You can mark code snippets with `│` , `    ` (the python way, 4-spaced tab) or mix them together
+
+Yufie has split keywords like `append .. with` that compile normally, but users cant create similar constructions
 
 #### Comments:
 ```
@@ -122,39 +125,60 @@ Conditions:
 ```
 a is b ~if a equals b
 a > b ~also works with <=/>=/<
-a and b ~operator “and” is equaled to “,”. “(a, b and c)” is an equevalent to “a and b and c”
+a and b
 a or b
 not a
 ```
-Conditions like `a, b, not c or not d` will return an error. You can’t have more than 2 comparisons in a row without setting their order:
+
+Set comparisons order with brackets 
 ```
 (a and not b) or c
 ```
+
 conditions return int8_t value and can be used as a part of regular expressions or assigning bool values
+
+in long linear conditions, `or` or `and` can be replaced with `,`, depending on what stands at the end of the conditions sequence. example:
+```
+((workIsDone, gotHomeSafe, relaxed and (hadDinner is not true)) 
+is (workIsDone and gotHomeSafe and relaxed and hadDinner is not true)) ~will return true
+```
+
+type comparisons can be done with `is like`:
+```
+x = 32345 as int32_t
+y = 33 as int64_t
+b = x is like y        ~false
+d = y is like int64_t  ~true
+```
+
+Block of errors:
+```
+a, b              ~only 2 conditions, write `and` or `or`
+a, b, c           ~no final word, so the commas mean nothing
+a, b and c or d   ~mixed operators, undefined order
+a and b, c        ~a comma can't come after the word, c must be an action but it isn't
+```
 
 #### Statically typed variables
 are assigned with `as` operator
 ```
 X as float
 Y as double
-Z as int8_t ~also just int>
 V as int64_t
-D as uint8_t ~also just uint>
 F as uint64_t
 S as char
 B as bool
 
 ~> 
 with manual type definition you can also do int32_t or other types and they will also work 
+int8_t and uint8_t are equaled to just int and uint
 <~
 ```
 and auto:
 ```
 X = 0.0f
 Y = 0.0
-Z = +0. ~can be - or +
-V = -0
-D = 0.
+V = -0 ~can be - or +
 F = 0
 S = «0» ~or ‘0’/`0`
 B = false
@@ -173,14 +197,23 @@ you can create variables of that type with `as .. is`
 ```
 kitty as cat is { 1, “kitty” }
 ```
-or `..’s <field> is`
+or `..’s <field> =`
 ```
-kitty’s age is 1
+kitty’s age = 1
 ```
 Then read values with `of`:
 ```
 max (age of kitty) (age of other_kitty)
 ```
+
+In general, `... of ..` and `..'s ...` are equaled, so
+```
+age of kitty = 1      ~assign
+kitty’s age = 1       ~assign
+if age of kitty is 1  ~compare
+if kitty’s age is 1   ~compare
+```
+are the same
 
 #### Functions
 You can define a function with
@@ -192,14 +225,14 @@ returns x
 ```
 Add arguments wrapped in braces
 ```asciiart
-max (val1  val2) returns bigger
-│ if val1 > val2 bigger = val1
+max (val1 val2) returns bigger
+│ if val1 > val2, bigger = val1, 
 │ else bigger = val2
 ```
 Function auto-returns at the end or when you call `interrupt function_name` inside of it:
 ```asciiart
 max (val1 val2) returns bigger
-│ if val1 > val2
+│ if val1 > val2,
 │ │ bigger = val1
 │ │ interrupt max
 │ bigger = val2
@@ -218,25 +251,35 @@ print “%d” (max 4 5)
 
 #### Pointers
 
+```
+refto T      ~pointer to type (also just `ref T`)
+addr x       ~address of x
+valof x      ~read through pointer
+valof x = v  ~write through pointer
+nothing      ~null
+p[i]         ~indexing stays
+```
+
+Fields through a pointer dereference automatically. Means that `age of p` or `p's age` are the same as `age of (valof p)`
 
 #### Branching
 Classic `if (condition) {} else {}`
 ```asciiart
-if is_true
+if is_true,
 do_when_true
-do_after_that
+do_after_that,
 else
 │ do_when_not_true
 
-if is_bad
+if is_bad,
 │ get_it
 │ hop_off
 ```
-consider that `else` can be placed anywhere or not placed at all. Everything between `if` and `else` will be turned into branch even when `│` is not set
+consider that `, else` can be placed anywhere or not placed at all. Everything between `if .. , ` and `, else` will be turned into branch even when `│` is not set
 
-Conditional goto (`if (condition) goto label`) always takes exactly one line, so they have a separate style of use
+Conditional goto (`if (condition), goto label`) always takes exactly one line, so they have a separate style of use
 ```
-true_label if a > b else false_label
+true_label if a > b, else false_label
 ```
 
 #### Arrays and strings
@@ -254,9 +297,14 @@ x = [{1, “kitty”}] as cat  ~arrays of structures
 methods:
 ```
 lenof x
-append x with [a]
 b = x[0] 
 x[3] = c
+```
+
+`append .. with` creates a new array and leaves the old one unchanged:
+
+```
+y = append x with [a]    ~x is untouched; y is x plus [a]
 ```
 
 #### Labels
@@ -264,13 +312,13 @@ You can give names to your code snippets
 ```yuf
 print_swiff:
 print “swiiff”
-x = x + [“sw”]
+x = append x with “sw”
 ```
 calls
 ```
 print_swiff ~simple
 print_swiff if true ~conditional
-print_swiff if false else terminate ~terminate is a label too
+print_swiff if false, else terminate ~terminate is a label too
 ```
 
 #### Transformations
